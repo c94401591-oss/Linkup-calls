@@ -584,3 +584,28 @@ footer {
     flex-direction: column;
   }
 }
+/* MEETING REQUEST REFRESH BUTTON */
+
+.friend-heading > button {
+  background: #5146e5;
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  padding: 11px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(81, 70, 229, 0.15);
+  transition: all 0.2s ease;
+}
+
+.friend-heading > button:hover {
+  background: #4035ce;
+  box-shadow: 0 6px 14px rgba(81, 70, 229, 0.22);
+  transform: translateY(-1px);
+}
+
+.friend-heading > button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
