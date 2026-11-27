@@ -609,3 +609,26 @@ footer {
   cursor: not-allowed;
   transform: none;
 }
+/* DATABASE CONNECTION TEST BUTTON */
+
+.database-test button {
+  background: #5146e5;
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  padding: 11px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(81, 70, 229, 0.15);
+  transition: all 0.2s ease;
+}
+
+.database-test button:hover {
+  background: #4035ce;
+  transform: translateY(-1px);
+}
+
+.database-test button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
