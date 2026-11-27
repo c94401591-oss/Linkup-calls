@@ -461,3 +461,126 @@ footer {
     flex-direction: column;
   }
 }
+/* FRIENDS AND REQUEST CARDS */
+
+.friend-section {
+  margin-top: 30px;
+}
+
+.friend-section h2 {
+  margin-bottom: 18px;
+}
+
+.friend-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.friend-heading h2 {
+  margin: 0 0 6px;
+}
+
+.friend-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  margin-bottom: 12px;
+  background: #ffffff;
+  border: 1px solid #eaeaf1;
+  border-radius: 18px;
+  transition: 0.2s ease;
+}
+
+.friend-card:hover {
+  border-color: #d6d1ff;
+  box-shadow: 0 5px 18px rgba(40, 35, 90, 0.05);
+}
+
+.small-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: #eeeaff;
+  color: #5146e5;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.friend-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.friend-details strong {
+  font-size: 15px;
+  color: #252538;
+}
+
+.friend-details p {
+  margin: 5px 0 0;
+  color: #858597;
+  font-size: 13px;
+}
+
+/* PROFESSIONAL REQUEST BUTTONS */
+
+.friend-card button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  transition: 0.2s ease;
+}
+
+.friend-card button:first-of-type {
+  background: #5146e5;
+  color: white;
+}
+
+.friend-card button:first-of-type:hover {
+  background: #4035ce;
+  transform: translateY(-1px);
+}
+
+.friend-card button:last-of-type {
+  background: #f2f1f6;
+  color: #656579;
+}
+
+.friend-card button:last-of-type:hover {
+  background: #ffe9e9;
+  color: #d04444;
+}
+
+.friend-card button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+@media (max-width: 600px) {
+  .friend-card {
+    flex-wrap: wrap;
+  }
+
+  .friend-details {
+    flex: 1 1 calc(100% - 70px);
+  }
+
+  .friend-card button {
+    flex: 1;
+  }
+
+  .friend-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
