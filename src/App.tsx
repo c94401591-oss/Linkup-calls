@@ -34,6 +34,14 @@ type HostJoinRequest = {
   joinCode: string;
 };
 
+type HostCallInvitation = {
+  id: string;
+  call_id: string;
+  roomName: string;
+  joinCode: string;
+  host: Profile | undefined;
+};
+
 function generateMeetingCode() {
   const characters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const randomValues = new Uint32Array(6);
@@ -92,6 +100,12 @@ export default function App() {
   const [hostRequestLoading, setHostRequestLoading] = useState(false);
   const [hostRequestBusy, setHostRequestBusy] = useState("");
   const [hostRequestMessage, setHostRequestMessage] = useState("");
+
+  // Invitations sent to the signed-in user by friends who are hosting calls.
+  const [hostCallInvitations, setHostCallInvitations] = useState<HostCallInvitation[]>([]);
+  const [hostCallInvitationLoading, setHostCallInvitationLoading] = useState(false);
+  const [hostCallInvitationBusy, setHostCallInvitationBusy] = useState("");
+  const [hostCallInvitationMessage, setHostCallInvitationMessage] = useState("");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -659,11 +673,158 @@ export default function App() {
     }
   }
 
-  // Load requests whenever the home page is opened.
+  // Load friend invitations waiting for the signed-in user.
+  async function loadHostCallInvitations() {
+    if (!session) return;
+
+    setHostCallInvitationLoading(true);
+    setHostCallInvitationMessage("");
+
+    try {
+      const { data: invitations, error: invitationError } = await supabase
+        .from("call_participants")
+        .select("id, call_id")
+        .eq("user_id", session.user.id)
+        .eq("status", "host_invited");
+
+      if (invitationError) throw invitationError;
+
+      if (!invitations || invitations.length === 0) {
+        setHostCallInvitations([]);
+        return;
+      }
+
+      const roomIds = [...new Set(invitations.map(item => item.call_id))];
+      const { data: rooms, error: roomError } = await supabase
+        .from("call_rooms")
+        .select("id, room_name, join_code, host_id, status")
+        .in("id", roomIds)
+        .eq("status", "active");
+
+      if (roomError) throw roomError;
+
+      const activeRooms = rooms || [];
+      if (activeRooms.length === 0) {
+        setHostCallInvitations([]);
+        return;
+      }
+
+      const hostIds = [...new Set(activeRooms.map(room => room.host_id))];
+      const { data: profiles, error: profileError } = await supabase
+        .from("profiles")
+        .select("user_id, username, display_name")
+        .in("user_id", hostIds);
+
+      if (profileError) throw profileError;
+
+      const roomMap = new Map(activeRooms.map(room => [room.id, room]));
+      const profileMap = new Map(
+        (profiles || []).map(profile => [profile.user_id, profile as Profile])
+      );
+
+      setHostCallInvitations(
+        invitations
+          .map(invitation => {
+            const room = roomMap.get(invitation.call_id);
+            if (!room) return null;
+
+            return {
+              id: invitation.id,
+              call_id: invitation.call_id,
+              roomName: room.room_name || "Link Up call",
+              joinCode: room.join_code || "",
+              host: profileMap.get(room.host_id),
+            };
+          })
+          .filter((item): item is HostCallInvitation => item !== null)
+      );
+    } catch (error) {
+      const message =
+        typeof error === "object" && error !== null && "message" in error
+          ? String(error.message)
+          : "Unknown error";
+      setHostCallInvitationMessage("Could not load friend invitations: " + message);
+    } finally {
+      setHostCallInvitationLoading(false);
+    }
+  }
+
+  async function respondToHostCallInvitation(
+    invitation: HostCallInvitation,
+    response: "accepted" | "declined"
+  ) {
+    if (!session || hostCallInvitationBusy) return;
+
+    setHostCallInvitationBusy(invitation.id);
+    setHostCallInvitationMessage("");
+
+    try {
+      if (response === "accepted") {
+        const { data: room, error: roomError } = await supabase
+          .from("call_rooms")
+          .select("id, join_code, status")
+          .eq("id", invitation.call_id)
+          .maybeSingle();
+
+        if (roomError) throw roomError;
+        if (!room || room.status !== "active") {
+          throw new Error("This call has already ended.");
+        }
+
+        const { error: updateError } = await supabase
+          .from("call_participants")
+          .update({ status: "accepted", joined_at: new Date().toISOString() })
+          .eq("id", invitation.id)
+          .eq("user_id", session.user.id)
+          .eq("status", "host_invited");
+
+        if (updateError) throw updateError;
+
+        setCallRoomId(room.id);
+        setCallMeetingCode(room.join_code || invitation.joinCode);
+        setHostCallInvitations(current => current.filter(item => item.id !== invitation.id));
+        setPage("call");
+      } else {
+        const { error } = await supabase
+          .from("call_participants")
+          .update({ status: "declined", joined_at: null })
+          .eq("id", invitation.id)
+          .eq("user_id", session.user.id)
+          .eq("status", "host_invited");
+
+        if (error) throw error;
+        setHostCallInvitations(current => current.filter(item => item.id !== invitation.id));
+        setHostCallInvitationMessage("Invitation declined.");
+      }
+    } catch (error) {
+      const message =
+        typeof error === "object" && error !== null && "message" in error
+          ? String(error.message)
+          : "Unknown error";
+      setHostCallInvitationMessage("Could not respond to invitation: " + message);
+    } finally {
+      setHostCallInvitationBusy("");
+    }
+  }
+
+  // Refresh both invitation lists whenever the home page is opened.
   useEffect(() => {
     if (page === "home" && session) {
       loadHostJoinRequests();
+      loadHostCallInvitations();
     }
+  }, [page, session?.user.id]);
+
+  // Keep invitations reasonably fresh while the user is on the home page.
+  useEffect(() => {
+    if (page !== "home" || !session) return;
+
+    const timer = window.setInterval(() => {
+      loadHostJoinRequests();
+      loadHostCallInvitations();
+    }, 6000);
+
+    return () => window.clearInterval(timer);
   }, [page, session?.user.id]);
 
   // Host accepts or declines a request.
@@ -1023,6 +1184,8 @@ export default function App() {
           roomId={callRoomId}
           meetingCode={callMeetingCode || ""}
           onEndCall={finishCall}
+          friends={friends}
+          currentUserId={session.user.id}
         />
       ) : (
         <>
@@ -1135,6 +1298,60 @@ export default function App() {
                 {callMessage && (
                   <p className="auth-message">{callMessage}</p>
                 )}
+
+                {/* Friend invitations to join an active call */}
+                <section className="page-content">
+                  <div className="friend-heading">
+                    <div>
+                      <h2>Friend call invitations</h2>
+                      <p>Friends who have invited you to join their call.</p>
+                    </div>
+                    <button
+                      onClick={loadHostCallInvitations}
+                      disabled={hostCallInvitationLoading}
+                    >
+                      {hostCallInvitationLoading ? "Refreshing..." : "Refresh"}
+                    </button>
+                  </div>
+
+                  {hostCallInvitationMessage && (
+                    <p className="auth-message">{hostCallInvitationMessage}</p>
+                  )}
+
+                  {hostCallInvitationLoading && hostCallInvitations.length === 0 ? (
+                    <p className="muted">Checking for friend invitations...</p>
+                  ) : hostCallInvitations.length === 0 ? (
+                    <div style={emptyStateStyle}>
+                      <div style={{ fontSize: "26px", marginBottom: "8px" }}>☎</div>
+                      <strong>No friend call invitations</strong>
+                      <p className="muted">When a friend invites you to a call, it will appear here.</p>
+                    </div>
+                  ) : (
+                    hostCallInvitations.map(invitation => (
+                      <div className="friend-card" key={invitation.id}>
+                        <div className="small-avatar">
+                          {(invitation.host?.display_name || invitation.host?.username || "?")[0].toUpperCase()}
+                        </div>
+                        <div className="friend-details">
+                          <strong>{invitation.host?.display_name || "A friend"}</strong>
+                          <p>@{invitation.host?.username || "unknown"} invited you to a call</p>
+                        </div>
+                        <button
+                          onClick={() => respondToHostCallInvitation(invitation, "accepted")}
+                          disabled={hostCallInvitationBusy !== ""}
+                        >
+                          {hostCallInvitationBusy === invitation.id ? "Joining..." : "Accept & join"}
+                        </button>
+                        <button
+                          onClick={() => respondToHostCallInvitation(invitation, "declined")}
+                          disabled={hostCallInvitationBusy !== ""}
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </section>
 
                 {/* Incoming meeting requests */}
                 <section className="page-content">
